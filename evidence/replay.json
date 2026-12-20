@@ -1,0 +1,48 @@
+{
+  "recordedAt": "2026-12-20T09:15:21.942Z",
+  "network": "Stellar testnet",
+  "period": "2026-12",
+  "txHash": "6f487fa62cf772a6695bb5486f23fcb63a3afa7dbbd23f0f5797850742fc4fdb",
+  "ledger": 6346893,
+  "explorer": "https://stellar.expert/explorer/testnet/tx/6f487fa62cf772a6695bb5486f23fcb63a3afa7dbbd23f0f5797850742fc4fdb",
+  "payslipHash": "18c2c41c07816e72b26cd41f8ef36d48a1f1178547eb9cc17e65458636b8f756",
+  "payslipB64": "eyJ2IjoxLCJhcHAiOiJnYWppYW4iLCJwZXJpb2QiOiIyMDI2LTEyIiwicmF0ZUlkclBlclhsbSI6NTAwMCwicm93cyI6W3sibmFtZSI6IlNhcmkgKGthc2lyKSIsImFkZHJlc3MiOiJHQU9QUENMWkxBMzZMWFA1QkNMTjNRUUlSUFpWWVhZQTI1VzNBRDdQTVJYV1c3RUVNTldFSVFTNSIsImJhc2UiOjI4MDAwMDAsImJvbnVzIjozMDAwMDAsImthc2JvbiI6NTAwMDAwLCJuZXQiOjI2MDAwMDAsInhsbSI6IjUyMCJ9LHsibmFtZSI6IkJ1ZGkgKGt1cmlyKSIsImFkZHJlc3MiOiJHQ0hHU1VQM05DSUlFVENJRTM1TUFKWVpCU0ZWWkRPMlJRQUpKNk9QSERNNVBOR01YREQzWFNOWCIsImJhc2UiOjMyMDAwMDAsImJvbnVzIjowLCJrYXNib24iOjEwMDAwMDAsIm5ldCI6MjIwMDAwMCwieGxtIjoiNDQwIn0seyJuYW1lIjoiUmluYSAocHJvZHVrc2kpIiwiYWRkcmVzcyI6IkdBRFZYM0FEMjRUN1JHN0s1U0RJRDJNSVpOVlpSM1dKTlU1M0c1VVU0NkYzU1hQMjZaT0pQNUZOIiwiYmFzZSI6MzUwMDAwMCwiYm9udXMiOjc1MDAwMCwia2FzYm9uIjowLCJuZXQiOjQyNTAwMDAsInhsbSI6Ijg1MCJ9XX0",
+  "employer": "GDC6ASXOAY6RR3WVX3DASQKYSNYDTDEBOP4UHVOJ7XR37H3IWHZTQRVK",
+  "totals": {
+    "employees": 3,
+    "base": 9500000,
+    "bonus": 1050000,
+    "kasbon": 1500000,
+    "net": 9050000,
+    "xlm": "1810"
+  },
+  "rows": [
+    {
+      "name": "Sari (kasir)",
+      "address": "GAOPPCLZLA36LXP5BCLN3QQIRPZVYXYA25W3AD7PMRXWW7EEMNWEIQS5",
+      "base": 2800000,
+      "bonus": 300000,
+      "kasbon": 500000,
+      "net": 2600000,
+      "xlm": "520"
+    },
+    {
+      "name": "Budi (kurir)",
+      "address": "GCHGSUP3NCIIETCIE35MAJYZBSFVZDO2RQAJJ6OPHDM5PNGMXDD3XSNX",
+      "base": 3200000,
+      "bonus": 0,
+      "kasbon": 1000000,
+      "net": 2200000,
+      "xlm": "440"
+    },
+    {
+      "name": "Rina (produksi)",
+      "address": "GADVX3AD24T7RG7K5SDID2MIZNVZR3WJNU53G5UU46F3SXP26ZOJP5FN",
+      "base": 3500000,
+      "bonus": 750000,
+      "kasbon": 0,
+      "net": 4250000,
+      "xlm": "850"
+    }
+  ]
+}

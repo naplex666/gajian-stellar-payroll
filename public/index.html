@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gajian — Atomic Batch Payroll on Stellar (testnet)</title>
+<style>
+  :root { --ink:#14201a; --muted:#5b6b62; --line:#d8e2db; --accent:#0a7a4b; --bad:#b3261e; --bg:#f7faf8; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.5 system-ui, sans-serif; color:var(--ink); background:var(--bg); }
+  main { max-width:980px; margin:0 auto; padding:28px 18px 60px; }
+  h1 { font-size:30px; margin:0 0 4px; }
+  .sub { color:var(--muted); margin:0 0 18px; }
+  .badge { display:inline-block; padding:2px 10px; border:1px solid var(--line); border-radius:999px; background:#fff; font-size:13px; margin-right:6px; }
+  section { background:#fff; border:1px solid var(--line); border-radius:14px; padding:18px; margin:16px 0; }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th, td { padding:6px; border-bottom:1px solid var(--line); text-align:left; vertical-align:top; }
+  th { color:var(--muted); font-weight:600; }
+  input { width:100%; padding:7px 8px; border:1px solid var(--line); border-radius:8px; font:inherit; }
+  input.num { text-align:right; }
+  input.addr { font-family:ui-monospace, monospace; font-size:12px; }
+  .rowerr { color:var(--bad); font-size:13px; }
+  button { font:inherit; padding:10px 18px; border-radius:10px; border:1px solid var(--line); background:#fff; cursor:pointer; }
+  button.primary { background:var(--accent); color:#fff; border-color:var(--accent); font-weight:700; }
+  button:disabled { opacity:.55; cursor:wait; }
+  .actions { display:flex; gap:10px; flex-wrap:wrap; margin-top:14px; align-items:center; }
+  .totals { font-weight:700; }
+  code, .mono { font-family:ui-monospace, monospace; font-size:13px; word-break:break-all; }
+  .ok { color:var(--accent); font-weight:700; }
+  .bad { color:var(--bad); font-weight:700; }
+  .replay { border-style:dashed; }
+  a { color:var(--accent); }
+  .small { font-size:13px; color:var(--muted); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Gajian</h1>
+  <p class="sub">Atomic batch payroll for Indonesian small businesses (UMKM) on Stellar.
+  One transaction pays everyone — or no one — and every employee can verify their payslip on-chain.</p>
+  <p>
+    <span class="badge">Stellar <b>testnet</b> (no real money)</span>
+    <span class="badge" id="rateBadge">Demo rate: 1 XLM = IDR 5,000 (static, labeled)</span>
+    <span class="badge" id="employerBadge">Employer account: loading…</span>
+  </p>
+
+  <section id="receiptSection" hidden>
+    <h2>Employee receipt — verified against Horizon</h2>
+    <div id="receiptBody">Checking the chain…</div>
+    <p><a href="/">← Back to payroll</a></p>
+  </section>
+
+  <section id="payrollSection">
+    <h2>Payroll batch <span class="small" id="periodLabel"></span></h2>
+    <p class="small">Net pay = base + bonus − kasbon (salary advance). Demo staff below are real
+    friendbot-funded testnet accounts, so “Pay batch” sends a real testnet transaction in seconds — no wallet needed.
+    Edit amounts, break a row on purpose: invalid batches are refused before anything is signed.</p>
+    <div style="overflow-x:auto">
+    <table>
+      <thead><tr>
+        <th>Name</th><th>Stellar address</th><th>Base IDR</th><th>Bonus IDR</th>
+        <th>Kasbon IDR</th><th>Net IDR</th><th>Net XLM</th><th></th>
+      </tr></thead>
+      <tbody id="rows"></tbody>
+      <tfoot><tr class="totals"><td colspan="5">Total</td><td id="totIdr" style="text-align:right">–</td><td id="totXlm" style="text-align:right">–</td><td></td></tr></tfoot>
+    </table>
+    </div>
+    <div id="errors"></div>
+    <div class="actions">
+      <button class="primary" id="payBtn">Pay batch (1 atomic Stellar tx)</button>
+      <button id="addBtn">+ Add employee</button>
+      <button id="csvBtn">Download deduction summary (CSV)</button>
+    </div>
+    <div id="result" style="margin-top:14px"></div>
+  </section>
+
+  <section class="replay" id="replaySection" hidden>
+    <h2>REPLAY — recorded real batch (fallback evidence)</h2>
+    <p class="small">This is a <b>previously submitted, real</b> Stellar testnet batch, shown so the proof
+    survives even if Horizon/friendbot is down when you judge. It is labeled replay, not a live payment.</p>
+    <div id="replayBody"></div>
+  </section>
+
+  <p class="small">How it works: the app builds ONE Stellar transaction with one payment operation per employee.
+  The transaction memo is the SHA-256 hash of the canonical payslip batch (names, amounts, deductions), so a receipt
+  can prove “this exact payslip was paid” without putting salary data on-chain. Payslip JSON travels in the receipt link.</p>
+</main>
+
+<script>
+const RATE = 5000;
+const fmtIdr = n => 'IDR ' + Math.round(n).toLocaleString('id-ID');
+let period = '';
+let replay = null;
+
+function rowEl(r = {name:'', address:'', base:0, bonus:0, kasbon:0}) {
+  const tr = document.createElement('tr');
+  tr.innerHTML = `
+    <td><input class="name" value="${r.name.replaceAll('"','&quot;')}"></td>
+    <td><input class="addr" value="${r.address}" placeholder="G..."></td>
+    <td><input class="num base" type="number" min="0" step="1" value="${r.base}"></td>
+    <td><input class="num bonus" type="number" min="0" step="1" value="${r.bonus}"></td>
+    <td><input class="num kasbon" type="number" min="0" step="1" value="${r.kasbon}"></td>
+    <td class="net" style="text-align:right">–</td>
+    <td class="xlm" style="text-align:right">–</td>
+    <td><button class="del" title="Remove">×</button></td>`;
+  tr.querySelector('.del').onclick = () => { tr.remove(); refresh(); };
+  tr.addEventListener('input', refresh);
+  return tr;
+}
+function readRows() {
+  return [...document.querySelectorAll('#rows tr')].map(tr => ({
+    name: tr.querySelector('.name').value.trim(),
+    address: tr.querySelector('.addr').value.trim(),
+    base: Number(tr.querySelector('.base').value),
+    bonus: Number(tr.querySelector('.bonus').value),
+    kasbon: Number(tr.querySelector('.kasbon').value),
+  }));
+}
+function refresh() {
+  const rows = readRows();
+  let tot = 0;
+  [...document.querySelectorAll('#rows tr')].forEach((tr, i) => {
+    const net = rows[i].base + rows[i].bonus - rows[i].kasbon;
+    tot += Number.isFinite(net) ? net : 0;
+    tr.querySelector('.net').textContent = Number.isFinite(net) ? fmtIdr(net) : '–';
+    tr.querySelector('.net').style.color = net <= 0 ? 'var(--bad)' : '';
+    tr.querySelector('.xlm').textContent = net > 0 ? (net / RATE).toLocaleString('en-US', {maximumFractionDigits: 7}) : '–';
+  });
+  document.getElementById('totIdr').textContent = fmtIdr(tot);
+  document.getElementById('totXlm').textContent = tot > 0 ? (tot / RATE).toLocaleString('en-US', {maximumFractionDigits: 7}) + ' XLM' : '–';
+}
+function showErrors(errors) {
+  document.getElementById('errors').innerHTML = errors?.length
+    ? '<ul>' + errors.map(e => `<li class="rowerr">Row ${e.row + 1} (${e.field}): ${e.message}</li>`).join('') + '</ul>' : '';
+}
+async function pay() {
+  const btn = document.getElementById('payBtn');
+  const result = document.getElementById('result');
+  btn.disabled = true; btn.textContent = 'Submitting to Stellar testnet…';
+  showErrors([]);
+  try {
+    const res = await fetch('/api/pay', {
+      method: 'POST', headers: {'content-type': 'application/json'},
+      body: JSON.stringify({ rows: readRows(), period }),
+    });
+    const data = await res.json();
+    if (!data.ok) {
+      if (data.errors) showErrors(data.errors);
+      result.innerHTML = `<p class="bad">Not paid.</p><p>${data.message || 'Validation failed — see row errors above.'}</p>` +
+        (data.missing ? '<ul>' + data.missing.map(m => `<li class="rowerr">Row ${m.row + 1} ${m.name}: <span class="mono">${m.address}</span> does not exist on testnet</li>`).join('') + '</ul>' : '');
+      return;
+    }
+    result.innerHTML = `
+      <p class="ok">Paid atomically: ${data.totals.employees} employees, ${data.totals.xlm} XLM total, in ONE transaction.</p>
+      <p>Tx hash: <span class="mono">${data.txHash}</span><br>
+      Ledger: ${data.ledger} · <a href="${data.explorer}" target="_blank" rel="noopener">View on Stellar Expert (testnet)</a><br>
+      Payslip batch SHA-256 (tx memo): <span class="mono">${data.payslipHash}</span></p>
+      <p><b>Employee receipts</b> (each verifies amount + payslip hash against Horizon):</p>
+      <ul>${data.receipts.map(r => `<li><a href="${r.url}">${r.name} — receipt</a></li>`).join('')}</ul>`;
+  } catch (e) {
+    result.innerHTML = `<p class="bad">Network error: ${e.message}. Nothing was paid; see the labeled REPLAY batch below.</p>`;
+  } finally {
+    btn.disabled = false; btn.textContent = 'Pay batch (1 atomic Stellar tx)';
+  }
+}
+function downloadCsv() {
+  const rows = readRows();
+  const lines = [`Gajian payroll summary,${period}`,
+    'name,stellar_address,base_idr,bonus_idr,kasbon_idr,net_idr,net_xlm_demo_rate',
+    ...rows.map(r => { const net = r.base + r.bonus - r.kasbon;
+      return [r.name, r.address, r.base, r.bonus, r.kasbon, net, net / RATE].join(','); })];
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([lines.join('\n') + '\n'], {type: 'text/csv'}));
+  a.download = `gajian-${period}.csv`; a.click(); URL.revokeObjectURL(a.href);
+}
+async function showReceipt(tx, i, p) {
+  document.getElementById('payrollSection').hidden = true;
+  const sec = document.getElementById('receiptSection');
+  sec.hidden = false;
+  const body = document.getElementById('receiptBody');
+  try {
+    const res = await fetch(`/api/receipt?tx=${encodeURIComponent(tx)}&i=${i}&p=${encodeURIComponent(p || '')}`);
+    const { ok, receipt: r, message } = await res.json();
+    if (!ok) { body.innerHTML = `<p class="bad">${message}</p>`; return; }
+    body.innerHTML = `
+      <p>${r.employee ? `<b>${r.employee.name}</b> — net ${fmtIdr(r.employee.net)} (base ${fmtIdr(r.employee.base)} + bonus ${fmtIdr(r.employee.bonus)} − kasbon ${fmtIdr(r.employee.kasbon)})` : 'Employee payslip not supplied in link.'}</p>
+      <table>
+        <tr><th>Check</th><th>Result</th></tr>
+        <tr><td>Transaction successful on testnet</td><td class="${r.successful ? 'ok' : 'bad'}">${r.successful ? 'YES' : 'NO'} (ledger ${r.ledger}, ${r.createdAt})</td></tr>
+        <tr><td>Payment operation #${i + 1} to employee</td><td>${r.payment ? `${r.payment.amountXlm} XLM → <span class="mono">${r.payment.to}</span>` : 'not found'}</td></tr>
+        <tr><td>Amount matches payslip</td><td class="${r.amountMatch ? 'ok' : 'bad'}">${r.amountMatch ? 'MATCH' : 'MISMATCH'}</td></tr>
+        <tr><td>Payslip SHA-256 = tx memo hash</td><td class="${r.hashMatch ? 'ok' : 'bad'}">${r.hashMatch ? 'MATCH' : 'MISMATCH'}<br><span class="mono">${r.memoHash || '—'}</span></td></tr>
+      </table>
+      <p class="small">Tx: <span class="mono">${r.txHash}</span> · <a href="${r.explorer}" target="_blank" rel="noopener">Stellar Expert</a></p>`;
+  } catch (e) {
+    body.innerHTML = `<p class="bad">Could not reach Horizon: ${e.message}. The tx hash in this link can be checked later on Stellar Expert.</p>`;
+  }
+}
+async function init() {
+  const q = new URLSearchParams(location.search);
+  const state = await (await fetch('/api/state')).json();
+  period = state.period; replay = state.replay;
+  document.getElementById('periodLabel').textContent = `· period ${period}`;
+  document.getElementById('employerBadge').innerHTML =
+    `Employer: <span class="mono">${state.employer.slice(0, 6)}…${state.employer.slice(-4)}</span>` +
+    (state.employerBalanceXlm != null ? ` · ${Number(state.employerBalanceXlm).toLocaleString()} XLM testnet` : ' · balance unavailable (Horizon down?)');
+  const tbody = document.getElementById('rows');
+  state.demoRows.forEach(r => tbody.appendChild(rowEl(r)));
+  refresh();
+  if (replay) {
+    document.getElementById('replaySection').hidden = false;
+    document.getElementById('replayBody').innerHTML = `
+      <p>Recorded ${replay.recordedAt} · period ${replay.period} · ${replay.totals.employees} employees · ${replay.totals.xlm} XLM<br>
+      Tx: <span class="mono">${replay.txHash}</span> · <a href="${replay.explorer}" target="_blank" rel="noopener">Stellar Expert</a><br>
+      Payslip hash: <span class="mono">${replay.payslipHash}</span></p>
+      <ul>${replay.rows.map((r, i) => `<li><a href="/?receipt=${replay.txHash}&i=${i}&p=${replay.payslipB64}">${r.name} — replay receipt</a> (${fmtIdr(r.net)})</li>`).join('')}</ul>`;
+  }
+  if (q.get('receipt')) showReceipt(q.get('receipt'), Number(q.get('i') || 0), q.get('p'));
+}
+document.getElementById('payBtn').onclick = pay;
+document.getElementById('addBtn').onclick = () => { document.getElementById('rows').appendChild(rowEl()); refresh(); };
+document.getElementById('csvBtn').onclick = downloadCsv;
+init().catch(e => { document.getElementById('result').innerHTML = `<p class="bad">Failed to load: ${e.message}</p>`; });
+</script>
+</body>
+</html>
