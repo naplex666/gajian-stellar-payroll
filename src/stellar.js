@@ -99,7 +99,7 @@ export async function verifyReceipt(txHash, employeeIndex, payslipJson) {
   return {
     txHash,
     successful: tx.successful,
-    ledger: tx.ledger,
+    ledger: tx.ledger_attr, // SDK renames Horizon's `ledger` field (ledger() is a call function)
     createdAt: tx.created_at,
     sourceAccount: tx.source_account,
     operationCount: tx.operation_count,
