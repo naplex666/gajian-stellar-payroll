@@ -96,7 +96,7 @@ function rowEl(r = {name:'', address:'', base:0, bonus:0, kasbon:0}) {
   const tr = document.createElement('tr');
   tr.innerHTML = `
     <td><input class="name" value="${r.name.replaceAll('"','&quot;')}"></td>
-    <td><input class="addr" value="${r.address}" placeholder="G..."></td>
+    <td><input class="addr" value="${r.address}" placeholder="G..."><div class="addrcheck small"></div></td>
     <td><input class="num base" type="number" min="0" step="1" value="${r.base}"></td>
     <td><input class="num bonus" type="number" min="0" step="1" value="${r.bonus}"></td>
     <td><input class="num kasbon" type="number" min="0" step="1" value="${r.kasbon}"></td>
@@ -105,6 +105,19 @@ function rowEl(r = {name:'', address:'', base:0, bonus:0, kasbon:0}) {
     <td><button class="del" title="Remove">×</button></td>`;
   tr.querySelector('.del').onclick = () => { tr.remove(); refresh(); };
   tr.addEventListener('input', refresh);
+  const addrInput = tr.querySelector('.addr');
+  const check = tr.querySelector('.addrcheck');
+  addrInput.addEventListener('blur', async () => {
+    const address = addrInput.value.trim();
+    if (!address) { check.textContent = ''; return; }
+    check.textContent = 'checking testnet…';
+    try {
+      const d = await (await fetch('/api/account?address=' + encodeURIComponent(address))).json();
+      check.innerHTML = !d.valid ? '<span class="bad">✗ not a valid Stellar address</span>'
+        : d.exists ? '<span class="ok">✓ account exists on testnet</span>'
+        : '<span class="bad">✗ account does not exist on testnet yet (batch would be blocked)</span>';
+    } catch { check.textContent = 'could not check (network)'; }
+  });
   return tr;
 }
 function readRows() {

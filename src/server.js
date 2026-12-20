@@ -112,6 +112,14 @@ const server = createServer(async (req, res) => {
         replay: await replayData(),
       });
     }
+    if (req.method === 'GET' && url.pathname === '/api/account') {
+      const address = url.searchParams.get('address') || '';
+      const { StrKey } = await import('@stellar/stellar-sdk');
+      if (!StrKey.isValidEd25519PublicKey(address)) {
+        return sendJson(res, 200, { ok: true, valid: false, exists: false });
+      }
+      return sendJson(res, 200, { ok: true, valid: true, exists: await accountExists(address) });
+    }
     if (req.method === 'POST' && url.pathname === '/api/pay') {
       await loadState();
       const { rows: input, period } = await readJsonBody(req);
